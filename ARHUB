@@ -1,0 +1,702 @@
+-- AR-Hub Script mit Rayfield UI
+-- by XIRO
+
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- Hauptfenster erstellen
+local Window = Rayfield:CreateWindow({
+    Name = "AR-Hub",
+    LoadingTitle = "AR-Hub",
+    LoadingSubtitle = "by XIRO",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "AR-Hub",
+        FileName = "Configuration"
+    },
+    Discord = {
+        Enabled = false,
+        Invite = "noinvitelink",
+        RememberJoins = true
+    },
+    KeySystem = false,
+})
+
+-- Tabs erstellen
+local AimTab = Window:CreateTab("Aimbot")
+local ESPTab = Window:CreateTab("ESP")
+local ExploitTab = Window:CreateTab("Exploits (Fixing Later)")
+local MiscTab = Window:CreateTab("Misc")
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- Variablen für Aimbot
+local Aimbot = {
+    Enabled = false,
+    TeamCheck = true,
+    Smoothness = 1,
+    FOV = 100,
+    FOVVisible = true,
+    FOVColor = Color3.fromRGB(255, 255, 255),
+    LockedPlayer = nil,
+    HeadCircle = {
+        Enabled = true,
+        Color = Color3.fromRGB(255, 0, 0)
+    }
+}
+
+-- Variablen für ESP
+local ESP = {
+    Box = {
+        Enabled = false,
+        Color = Color3.fromRGB(255, 0, 0),
+        TeamCheck = true
+    },
+    Name = {
+        Enabled = false,
+        Color = Color3.fromRGB(255, 255, 255)
+    },
+    Distance = {
+        Enabled = false,
+        Color = Color3.fromRGB(255, 255, 255)
+    },
+    Healthbar = {
+        Enabled = false,
+        Color = Color3.fromRGB(0, 255, 0)
+    },
+    Tracers = {
+        Enabled = false,
+        Color = Color3.fromRGB(255, 255, 255)
+    }
+}
+
+-- Variablen für Exploits
+local Exploits = {
+    VelocityFly = {
+        Enabled = false,
+        Speed = 50
+    }
+}
+
+-- Hilfsfunktionen
+function GetClosestPlayerToCursor()
+    local closestPlayer = nil
+    local shortestDistance = Aimbot.FOV
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+            if Aimbot.TeamCheck and player.Team == LocalPlayer.Team then
+                continue
+            end
+            
+            local character = player.Character
+            local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+            local head = character:FindFirstChild("Head")
+            
+            if humanoidRootPart and head then
+                local screenPosition, onScreen = Camera:WorldToViewportPoint(head.Position)
+                
+                if onScreen then
+                    local mousePosition = UserInputService:GetMouseLocation()
+                    local distance = (Vector2.new(screenPosition.X, screenPosition.Y) - mousePosition).Magnitude
+                    
+                    if distance < shortestDistance then
+                        closestPlayer = player
+                        shortestDistance = distance
+                    end
+                end
+            end
+        end
+    end
+    
+    return closestPlayer
+end
+
+-- FOV Circle Zeichnen
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Visible = Aimbot.FOVVisible
+FOVCircle.Radius = Aimbot.FOV
+FOVCircle.Color = Aimbot.FOVColor
+FOVCircle.Thickness = 1
+FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+FOVCircle.Transparency = 1
+FOVCircle.Filled = false
+
+-- Head Circle für gesperrten Spieler
+local HeadCircle = Drawing.new("Circle")
+HeadCircle.Visible = false
+HeadCircle.Radius = 10
+HeadCircle.Color = Aimbot.HeadCircle.Color
+HeadCircle.Thickness = 2
+HeadCircle.Transparency = 1
+HeadCircle.Filled = false
+
+-- Aimbot Tab
+local AimbotSection = AimTab:CreateSection("Aimbot Settings")
+
+local AimbotToggle = AimTab:CreateToggle({
+    Name = "Enable Aimbot",
+    CurrentValue = false,
+    Flag = "AimbotEnabled",
+    Callback = function(Value)
+        Aimbot.Enabled = Value
+    end,
+})
+
+local SmoothnessSlider = AimTab:CreateSlider({
+    Name = "Smoothness",
+    Range = {1, 30},
+    Increment = 1,
+    Suffix = "x",
+    CurrentValue = Aimbot.Smoothness,
+    Flag = "AimbotSmoothness",
+    Callback = function(Value)
+        Aimbot.Smoothness = Value
+    end,
+})
+
+local FOVSlider = AimTab:CreateSlider({
+    Name = "FOV Size",
+    Range = {10, 500},
+    Increment = 10,
+    Suffix = "px",
+    CurrentValue = Aimbot.FOV,
+    Flag = "AimbotFOV",
+    Callback = function(Value)
+        Aimbot.FOV = Value
+        FOVCircle.Radius = Value
+    end,
+})
+
+local FOVToggle = AimTab:CreateToggle({
+    Name = "Show FOV Circle",
+    CurrentValue = Aimbot.FOVVisible,
+    Flag = "FOVVisible",
+    Callback = function(Value)
+        Aimbot.FOVVisible = Value
+        FOVCircle.Visible = Value
+    end,
+})
+
+local FOVColorPicker = AimTab:CreateColorPicker({
+    Name = "FOV Color",
+    Color = Aimbot.FOVColor,
+    Flag = "FOVColor",
+    Callback = function(Value)
+        Aimbot.FOVColor = Value
+        FOVCircle.Color = Value
+    end
+})
+
+local HeadCircleToggle = AimTab:CreateToggle({
+    Name = "Head Circle ESP",
+    CurrentValue = Aimbot.HeadCircle.Enabled,
+    Flag = "HeadCircleEnabled",
+    Callback = function(Value)
+        Aimbot.HeadCircle.Enabled = Value
+    end,
+})
+
+local HeadCircleColorPicker = AimTab:CreateColorPicker({
+    Name = "Head Circle Color",
+    Color = Aimbot.HeadCircle.Color,
+    Flag = "HeadCircleColor",
+    Callback = function(Value)
+        Aimbot.HeadCircle.Color = Value
+        HeadCircle.Color = Value
+    end
+})
+
+local TeamCheckToggle = AimTab:CreateToggle({
+    Name = "Team Check",
+    CurrentValue = Aimbot.TeamCheck,
+    Flag = "AimbotTeamCheck",
+    Callback = function(Value)
+        Aimbot.TeamCheck = Value
+    end,
+})
+
+-- ESP Tab
+local ESPSection = ESPTab:CreateSection("ESP Settings")
+
+local BoxESPToggle = ESPTab:CreateToggle({
+    Name = "Box ESP",
+    CurrentValue = ESP.Box.Enabled,
+    Flag = "BoxESPEnabled",
+    Callback = function(Value)
+        ESP.Box.Enabled = Value
+    end,
+})
+
+local BoxESPColorPicker = ESPTab:CreateColorPicker({
+    Name = "Box Color",
+    Color = ESP.Box.Color,
+    Flag = "BoxESPColor",
+    Callback = function(Value)
+        ESP.Box.Color = Value
+    end
+})
+
+local NameESPToggle = ESPTab:CreateToggle({
+    Name = "Name ESP",
+    CurrentValue = ESP.Name.Enabled,
+    Flag = "NameESPEnabled",
+    Callback = function(Value)
+        ESP.Name.Enabled = Value
+    end,
+})
+
+local NameESPColorPicker = ESPTab:CreateColorPicker({
+    Name = "Name Color",
+    Color = ESP.Name.Color,
+    Flag = "NameESPColor",
+    Callback = function(Value)
+        ESP.Name.Color = Value
+    end
+})
+
+local DistanceESPToggle = ESPTab:CreateToggle({
+    Name = "Distance ESP",
+    CurrentValue = ESP.Distance.Enabled,
+    Flag = "DistanceESPEnabled",
+    Callback = function(Value)
+        ESP.Distance.Enabled = Value
+    end,
+})
+
+local DistanceESPColorPicker = ESPTab:CreateColorPicker({
+    Name = "Distance Color",
+    Color = ESP.Distance.Color,
+    Flag = "DistanceESPColor",
+    Callback = function(Value)
+        ESP.Distance.Color = Value
+    end
+})
+
+local HealthbarToggle = ESPTab:CreateToggle({
+    Name = "Healthbar",
+    CurrentValue = ESP.Healthbar.Enabled,
+    Flag = "HealthbarEnabled",
+    Callback = function(Value)
+        ESP.Healthbar.Enabled = Value
+    end,
+})
+
+local HealthbarColorPicker = ESPTab:CreateColorPicker({
+    Name = "Healthbar Color",
+    Color = ESP.Healthbar.Color,
+    Flag = "HealthbarColor",
+    Callback = function(Value)
+        ESP.Healthbar.Color = Value
+    end
+})
+
+local TracersToggle = ESPTab:CreateToggle({
+    Name = "Tracers",
+    CurrentValue = ESP.Tracers.Enabled,
+    Flag = "TracersEnabled",
+    Callback = function(Value)
+        ESP.Tracers.Enabled = Value
+    end,
+})
+
+local TracersColorPicker = ESPTab:CreateColorPicker({
+    Name = "Tracers Color",
+    Color = ESP.Tracers.Color,
+    Flag = "TracersColor",
+    Callback = function(Value)
+        ESP.Tracers.Color = Value
+    end
+})
+
+local ESPTeamCheckToggle = ESPTab:CreateToggle({
+    Name = "Team Check",
+    CurrentValue = ESP.Box.TeamCheck,
+    Flag = "ESPTeamCheck",
+    Callback = function(Value)
+        ESP.Box.TeamCheck = Value
+    end,
+})
+
+-- Exploits Tab
+local ExploitsSection = ExploitTab:CreateSection("Movement Exploits")
+
+local VelocityFlyToggle = ExploitTab:CreateToggle({
+    Name = "Velocity Fly",
+    CurrentValue = Exploits.VelocityFly.Enabled,
+    Flag = "VelocityFlyEnabled",
+    Callback = function(Value)
+        Exploits.VelocityFly.Enabled = Value
+    end,
+})
+
+local FlySpeedSlider = ExploitTab:CreateSlider({
+    Name = "Fly Speed",
+    Range = {1, 200},
+    Increment = 5,
+    Suffix = "studs",
+    CurrentValue = Exploits.VelocityFly.Speed,
+    Flag = "FlySpeed",
+    Callback = function(Value)
+        Exploits.VelocityFly.Speed = Value
+    end,
+})
+
+local NoclipToggle = ExploitTab:CreateToggle({
+    Name = "Noclip",
+    CurrentValue = false,
+    Flag = "NoclipEnabled",
+    Callback = function(Value)
+        if Value then
+            RunService.Stepped:Connect(function()
+                if LocalPlayer.Character then
+                    for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+                        if part:IsA("BasePart") then
+                            part.CanCollide = false
+                        end
+                    end
+                end
+            end)
+        end
+    end,
+})
+
+-- Misc Tab
+local MiscSection = MiscTab:CreateSection("Miscellaneous")
+
+local DestroyButton = MiscTab:CreateButton({
+    Name = "Destroy UI",
+    Callback = function()
+        Rayfield:Destroy()
+    end,
+})
+
+local ConfigSection = MiscTab:CreateSection("Configurations")
+
+MiscTab:CreateInput({
+    Name = "Config Name",
+    PlaceholderText = "Enter config name",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        -- Config save logic here
+    end,
+})
+
+MiscTab:CreateButton({
+    Name = "Save Config",
+    Callback = function()
+        -- Save config logic
+    end,
+})
+
+MiscTab:CreateButton({
+    Name = "Load Config",
+    Callback = function()
+        -- Load config logic
+    end,
+})
+
+-- ESP Implementation
+local ESPCache = {}
+
+local function CreateESP(player)
+    local drawings = {}
+    
+    drawings.box = Drawing.new("Square")
+    drawings.box.Thickness = 1
+    drawings.box.Filled = false
+    drawings.box.Color = ESP.Box.Color
+    drawings.box.Visible = false
+    drawings.box.ZIndex = 2
+
+    drawings.boxoutline = Drawing.new("Square")
+    drawings.boxoutline.Thickness = 3
+    drawings.boxoutline.Filled = false
+    drawings.boxoutline.Color = Color3.new(0, 0, 0)
+    drawings.boxoutline.Visible = false
+    drawings.boxoutline.ZIndex = 1
+    
+    drawings.name = Drawing.new("Text")
+    drawings.name.Text = player.Name
+    drawings.name.Size = 16
+    drawings.name.Color = ESP.Name.Color
+    drawings.name.Outline = true
+    drawings.name.Visible = false
+    drawings.name.ZIndex = 3
+    
+    drawings.distance = Drawing.new("Text")
+    drawings.distance.Size = 16
+    drawings.distance.Color = ESP.Distance.Color
+    drawings.distance.Outline = true
+    drawings.distance.Visible = false
+    drawings.distance.ZIndex = 3
+    
+    drawings.healthbar = Drawing.new("Line")
+    drawings.healthbar.Thickness = 2
+    drawings.healthbar.Color = ESP.Healthbar.Color
+    drawings.healthbar.Visible = false
+    drawings.healthbar.ZIndex = 3
+    
+    drawings.healthbaroutline = Drawing.new("Line")
+    drawings.healthbaroutline.Thickness = 4
+    drawings.healthbaroutline.Color = Color3.new(0, 0, 0)
+    drawings.healthbaroutline.Visible = false
+    drawings.healthbaroutline.ZIndex = 2
+    
+    drawings.tracer = Drawing.new("Line")
+    drawings.tracer.Thickness = 1
+    drawings.tracer.Color = ESP.Tracers.Color
+    drawings.tracer.Visible = false
+    drawings.tracer.ZIndex = 3
+
+    ESPCache[player] = drawings
+end
+
+local function RemoveESP(player)
+    if ESPCache[player] then
+        for _, drawing in pairs(ESPCache[player]) do
+            drawing:Remove()
+        end
+        ESPCache[player] = nil
+    end
+end
+
+local function UpdateESP(player, drawings)
+    local character = player.Character
+    if not character then return end
+    
+    local humanoid = character:FindFirstChild("Humanoid")
+    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+    local head = character:FindFirstChild("Head")
+    
+    if not humanoid or not humanoidRootPart or not head then return end
+    
+    local position, onScreen = Camera:WorldToViewportPoint(humanoidRootPart.Position)
+    
+    if onScreen then
+        -- Calculate box dimensions
+        local scaleFactor = 1 / (position.Z * math.tan(math.rad(Camera.FieldOfView / 2)) * 2) * 1000
+        local width, height = math.floor(4 * scaleFactor), math.floor(5 * scaleFactor)
+        local x, y = math.floor(position.X), math.floor(position.Y)
+        
+        -- Update box ESP
+        if ESP.Box.Enabled and (not ESP.Box.TeamCheck or player.Team ~= LocalPlayer.Team) then
+            drawings.box.Visible = true
+            drawings.boxoutline.Visible = true
+            drawings.box.Size = Vector2.new(width, height)
+            drawings.box.Position = Vector2.new(x - width/2, y - height/2)
+            drawings.box.Color = ESP.Box.Color
+            
+            drawings.boxoutline.Size = drawings.box.Size
+            drawings.boxoutline.Position = drawings.box.Position
+        else
+            drawings.box.Visible = false
+            drawings.boxoutline.Visible = false
+        end
+        
+        -- Update name ESP
+        if ESP.Name.Enabled and (not ESP.Box.TeamCheck or player.Team ~= LocalPlayer.Team) then
+            drawings.name.Visible = true
+            drawings.name.Position = Vector2.new(x, y - height/2 - 20)
+            drawings.name.Color = ESP.Name.Color
+        else
+            drawings.name.Visible = false
+        end
+        
+        -- Update distance ESP
+        if ESP.Distance.Enabled and (not ESP.Box.TeamCheck or player.Team ~= LocalPlayer.Team) then
+            local distance = math.floor((humanoidRootPart.Position - Camera.CFrame.Position).Magnitude)
+            drawings.distance.Text = tostring(distance) .. " studs"
+            drawings.distance.Visible = true
+            drawings.distance.Position = Vector2.new(x, y + height/2 + 5)
+            drawings.distance.Color = ESP.Distance.Color
+        else
+            drawings.distance.Visible = false
+        end
+        
+        -- Update healthbar
+        if ESP.Healthbar.Enabled and (not ESP.Box.TeamCheck or player.Team ~= LocalPlayer.Team) then
+            local healthPercent = humanoid.Health / humanoid.MaxHealth
+            local barHeight = height * healthPercent
+            
+            drawings.healthbar.Visible = true
+            drawings.healthbaroutline.Visible = true
+            
+            drawings.healthbar.From = Vector2.new(x - width/2 - 8, y + height/2)
+            drawings.healthbar.To = Vector2.new(x - width/2 - 8, y + height/2 - barHeight)
+            drawings.healthbar.Color = ESP.Healthbar.Color
+            
+            drawings.healthbaroutline.From = Vector2.new(x - width/2 - 8, y + height/2)
+            drawings.healthbaroutline.To = Vector2.new(x - width/2 - 8, y - height/2)
+        else
+            drawings.healthbar.Visible = false
+            drawings.healthbaroutline.Visible = false
+        end
+        
+        -- Update tracers
+        if ESP.Tracers.Enabled and (not ESP.Box.TeamCheck or player.Team ~= LocalPlayer.Team) then
+            drawings.tracer.Visible = true
+            drawings.tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+            drawings.tracer.To = Vector2.new(x, y + height/2)
+            drawings.tracer.Color = ESP.Tracers.Color
+        else
+            drawings.tracer.Visible = false
+        end
+    else
+        for _, drawing in pairs(drawings) do
+            drawing.Visible = false
+        end
+    end
+end
+
+-- Initialize ESP for existing players
+for _, player in pairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer then
+        CreateESP(player)
+    end
+end
+
+-- Handle new players
+Players.PlayerAdded:Connect(function(player)
+    CreateESP(player)
+end)
+
+-- Handle player removal
+Players.PlayerRemoving:Connect(function(player)
+    RemoveESP(player)
+end)
+
+-- Aimbot Logic
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.UserInputType == Enum.UserInputType.MouseButton2 and Aimbot.Enabled then
+        local closestPlayer = GetClosestPlayerToCursor()
+        if closestPlayer then
+            Aimbot.LockedPlayer = closestPlayer
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gameProcessed)
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        Aimbot.LockedPlayer = nil
+        HeadCircle.Visible = false
+    end
+end)
+
+-- Velocity Fly Logic
+local flyConnection
+local function ToggleFly()
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+        
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character.HumanoidRootPart.Velocity = Vector3.new(0, 0, 0)
+        end
+        return
+    end
+    
+    flyConnection = RunService.Heartbeat:Connect(function()
+        if not Exploits.VelocityFly.Enabled or not LocalPlayer.Character then return end
+        
+        local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+        local rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        
+        if not humanoid or not rootPart then return end
+        
+        local camera = Workspace.CurrentCamera
+        local moveDirection = Vector3.new(0, 0, 0)
+        
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+            moveDirection = moveDirection + camera.CFrame.LookVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+            moveDirection = moveDirection - camera.CFrame.LookVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+            moveDirection = moveDirection - camera.CFrame.RightVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+            moveDirection = moveDirection + camera.CFrame.RightVector
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+            moveDirection = moveDirection + Vector3.new(0, 1, 0)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+            moveDirection = moveDirection - Vector3.new(0, 1, 0)
+        end
+        
+        if moveDirection.Magnitude > 0 then
+            moveDirection = moveDirection.Unit * Exploits.VelocityFly.Speed
+        end
+        
+        rootPart.Velocity = moveDirection
+        humanoid.PlatformStand = true
+    end)
+end
+
+Exploits.VelocityFly.Enabled = false
+VelocityFlyToggle:Set(Exploits.VelocityFly.Enabled)
+
+-- Main render loop
+RunService.RenderStepped:Connect(function()
+    -- Update FOV circle position
+    FOVCircle.Position = UserInputService:GetMouseLocation()
+    
+    -- Handle Aimbot
+    if Aimbot.Enabled and Aimbot.LockedPlayer and Aimbot.LockedPlayer.Character then
+        local character = Aimbot.LockedPlayer.Character
+        local head = character:FindFirstChild("Head")
+        local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+        
+        if head and humanoidRootPart then
+            -- Smooth aim calculation
+            local camera = Workspace.CurrentCamera
+            local mouse = UserInputService:GetMouseLocation()
+            local headPosition, onScreen = camera:WorldToViewportPoint(head.Position)
+            
+            if onScreen then
+                local destination = Vector2.new(headPosition.X, headPosition.Y)
+                local current = Vector2.new(mouse.X, mouse.Y)
+                local delta = (destination - current) / Aimbot.Smoothness
+                
+                mousemoverel(delta.X, delta.Y)
+                
+                -- Update head circle
+                if Aimbot.HeadCircle.Enabled then
+                    HeadCircle.Visible = true
+                    HeadCircle.Position = destination
+                else
+                    HeadCircle.Visible = false
+                end
+            else
+                HeadCircle.Visible = false
+            end
+        else
+            HeadCircle.Visible = false
+        end
+    else
+        HeadCircle.Visible = false
+    end
+    
+    -- Update ESP
+    for player, drawings in pairs(ESPCache) do
+        if player ~= LocalPlayer and player.Character then
+            UpdateESP(player, drawings)
+        else
+            for _, drawing in pairs(drawings) do
+                drawing.Visible = false
+            end
+        end
+    end
+end)
+
+-- Initialisierung
+Rayfield:LoadConfiguration()
